@@ -16,6 +16,8 @@
 
 package com.amoseui.cameraspecs.feature.cameraid
 
+import com.amoseui.cameraspecs.data.camera2.CameraData
+
 enum class CameraType(val value: Int) {
     NORMAL(0),
     LOGICAL(1),
@@ -45,4 +47,11 @@ data class CameraIdResource(
     val type: CameraType,
     val extensions: List<ExtensionType>,
     val camera1Legacy: Boolean,
+)
+
+internal fun CameraData.Camera.toCameraIdResource() = CameraIdResource(
+    id = cameraId,
+    type = CameraType.from(type.ordinal)!!,
+    extensions = extensionsList.mapNotNull(ExtensionType::from),
+    camera1Legacy = camera1Legacy,
 )

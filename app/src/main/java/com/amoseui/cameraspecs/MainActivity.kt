@@ -20,7 +20,12 @@ import android.app.Activity
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -29,12 +34,25 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberTopAppBarState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.stringResource
+import androidx.core.os.bundleOf
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
+import androidx.navigation.get
+import com.amoseui.cameraspecs.feature.cameraid.CAMERA_ID_ARGUMENT
+import com.amoseui.cameraspecs.feature.cameraid.CameraDetailsScreen
 import com.amoseui.cameraspecs.feature.cameraid.CameraIdScreen
 import dagger.hilt.android.AndroidEntryPoint
+
+private const val CAMERA_LIST = "cameras"
+private const val CAMERA_DETAILS = "cameraDetails"
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
@@ -42,7 +60,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         setContent {
             CameraInfoTheme {
-                CameraInfoTopAppBar()
+                CameraSpecsApp()
             }
         }
     }
@@ -69,7 +87,10 @@ fun CameraInfoTheme(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun CameraInfoTopAppBar() {
+private fun CameraSpecsApp() {
+    val navController = rememberNavController()
+    val entry by navController.currentBackStackEntryAsState()
+    val showingDetails = entry?.destination?.route == CAMERA_DETAILS
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior(rememberTopAppBarState())
 
     Scaffold(
@@ -81,14 +102,30 @@ fun CameraInfoTopAppBar() {
                     titleContentColor = MaterialTheme.colorScheme.primary,
                 ),
                 title = {
-                    Text(
-                        "Camera Specs",
-                    )
+                    Text(stringResource(if (showingDetails) R.string.camera_details else R.string.app_name))
+                },
+                navigationIcon = {
+                    if (showingDetails) {
+                        IconButton(onClick = { navController.navigateUp() }) {
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.navigate_up))
+                        }
+                    }
                 },
                 scrollBehavior = scrollBehavior,
             )
         },
     ) { innerPadding ->
-        CameraIdScreen(innerPadding = innerPadding)
+        NavHost(navController, startDestination = CAMERA_LIST, modifier = Modifier.padding(innerPadding)) {
+            composable(CAMERA_LIST) {
+                CameraIdScreen { cameraId ->
+                    // Camera IDs can contain route delimiters.
+                    navController.navigate(
+                        navController.graph[CAMERA_DETAILS].id,
+                        bundleOf(CAMERA_ID_ARGUMENT to cameraId),
+                    )
+                }
+            }
+            composable(CAMERA_DETAILS) { CameraDetailsScreen() }
+        }
     }
 }

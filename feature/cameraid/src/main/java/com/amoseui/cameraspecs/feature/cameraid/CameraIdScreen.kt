@@ -16,23 +16,24 @@
 
 package com.amoseui.cameraspecs.feature.cameraid
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.PaddingValues
+import android.os.Build
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -41,78 +42,77 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 @Composable
 fun CameraIdScreen(
     cameraIdViewModel: CameraIdViewModel = hiltViewModel(),
-    innerPadding: PaddingValues,
+    onCameraClick: (String) -> Unit,
 ) {
-    cameraIdViewModel.getCameraIds()
-    val uiState by cameraIdViewModel.uiState.collectAsStateWithLifecycle()
-    CameraIdScreen(
-        uiState = uiState,
-        innerPadding = innerPadding,
-    )
-}
-
-@Composable
-private fun CameraIdScreen(
-    uiState: CameraIdUiState,
-    innerPadding: PaddingValues,
-) {
-    when (uiState) {
-        is CameraIdUiState.Loading -> {
-            Text(text = "Loading...")
+    when (val state = cameraIdViewModel.uiState.collectAsStateWithLifecycle().value) {
+        CameraIdUiState.Loading -> Column {
+            DeviceInfo()
+            Text(stringResource(R.string.loading))
         }
-        is CameraIdUiState.Success -> {
-            LazyVerticalGrid(
-                columns = GridCells.Fixed(2),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
-                horizontalArrangement = Arrangement.spacedBy(16.dp),
-                modifier = Modifier.padding(innerPadding),
-            ) {
-                items(uiState.cameraIdResources) { cameraResource ->
-                    CameraIdCard(
-                        cameraIdResource = cameraResource,
-                    )
-                }
+        is CameraIdUiState.Success -> LazyVerticalGrid(columns = GridCells.Fixed(1)) {
+            item { DeviceInfo() }
+            items(state.cameraIdResources) { camera ->
+                CameraIdCard(cameraIdResource = camera, onClick = { onCameraClick(camera.id) })
             }
         }
     }
 }
 
 @Composable
+private fun DeviceInfo() {
+    Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) {
+        Text(stringResource(R.string.device_model, Build.MODEL))
+        Text(stringResource(R.string.device_os, Build.VERSION.RELEASE, Build.VERSION.SDK_INT))
+        Text(stringResource(R.string.device_build_id, Build.ID))
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
 private fun CameraIdCard(
     cameraIdResource: CameraIdResource,
+    onClick: () -> Unit,
 ) {
     Card(
+        onClick = onClick,
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceVariant,
         ),
         modifier = Modifier
-            .size(width = 200.dp, height = 200.dp),
+            .size(width = 200.dp, height = 160.dp).padding(horizontal = 10.dp, vertical = 5.dp),
     ) {
-        Text(
-            text = "Camera ID ${cameraIdResource.id}",
-            modifier = Modifier
-                .padding(8.dp),
-            textAlign = TextAlign.Center,
-        )
+        LazyRow {
+            item {
+                Text(
+                    text = stringResource(R.string.camera_id, cameraIdResource.id),
+                    modifier = Modifier
+                        .padding(horizontal = 10.dp),
+                    textAlign = TextAlign.Center,
+                )
+            }
+            item {
+                Text(
+                    text = cameraIdResource.type.name.lowercase().replaceFirstChar(Char::uppercase),
+                    modifier = Modifier
+                        .padding(horizontal = 4.dp),
+                    textAlign = TextAlign.Center,
+                )
+            }
+        }
+
         Text(
             text = "Camera1: ${cameraIdResource.camera1Legacy}",
             modifier = Modifier
-                .padding(8.dp),
+                .padding(horizontal = 10.dp, vertical = 4.dp),
             textAlign = TextAlign.Center,
         )
-        SuggestionChip(
-            modifier = Modifier
-                .padding(start = 4.dp, bottom = 4.dp),
-            label = { Text(cameraIdResource.type.name.lowercase().replaceFirstChar(Char::uppercase)) },
-            onClick = { },
-        )
-        LazyColumn {
-            items(cameraIdResource.extensions) {
+        FlowRow {
+            cameraIdResource.extensions.forEach { extension ->
                 SuggestionChip(
                     modifier = Modifier
-                        .padding(start = 4.dp, bottom = 4.dp),
-                    label = { Text(it.name) },
-                    onClick = { },
+                        .padding(horizontal = 4.dp, vertical = 0.dp),
+                    label = { Text(extension.name) },
+                    onClick = onClick,
                 )
             }
         }

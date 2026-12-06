@@ -14,23 +14,24 @@
  * limitations under the License.
  */
 
-@Suppress("DSL_SCOPE_VIOLATION") // TODO: Remove once KTIJ-19369 is fixed
 plugins {
     alias(libs.plugins.androidApplication)
-    alias(libs.plugins.kotlinAndroid)
-    kotlin("kapt")
+    alias(libs.plugins.kotlinCompose)
+    alias(libs.plugins.ksp)
     alias(libs.plugins.hilt)
-    jacoco
 }
 
 android {
     namespace = "com.amoseui.cameraspecs"
-    compileSdk = 34
+    compileSdk {
+        version = release(37) { minorApiLevel = 2 }
+    }
+    buildToolsVersion = "37.0.0"
 
     defaultConfig {
         applicationId = "com.amoseui.cameraspecs"
         minSdk = 21
-        targetSdk = 34
+        targetSdk = 37
         versionCode = 10
         versionName = "0.1.0"
 
@@ -46,15 +47,12 @@ android {
             )
         }
         debug {
+            enableUnitTestCoverage = true
         }
     }
 
     buildFeatures {
         compose = true
-    }
-
-    composeOptions {
-        kotlinCompilerExtensionVersion = "1.5.8"
     }
 
     compileOptions {
@@ -82,62 +80,22 @@ dependencies {
     implementation(libs.activity.compose)
     implementation(libs.compose.material3)
     implementation(libs.compose.ui.tooling.preview)
+    implementation(libs.navigation.compose)
 
     implementation(libs.hilt.android)
-    kapt(libs.hilt.android.compiler)
+    ksp(libs.hilt.android.compiler)
 
     implementation(libs.timber)
 
+    testImplementation(libs.compose.ui.test.junit4)
     testImplementation(libs.junit)
+    testImplementation(libs.robolectric)
 
+    androidTestImplementation(libs.compose.ui.test.junit4)
     androidTestImplementation(libs.androidx.test.ext.junit)
     androidTestImplementation(libs.espresso.core)
 }
 
-kapt {
-    correctErrorTypes = true
-}
-
-tasks.withType<Test>().configureEach {
-    extensions.configure<JacocoTaskExtension> {
-        isIncludeNoLocationClasses = true
-        excludes = listOf("jdk.internal.*")
-    }
-}
-
-tasks.register<JacocoReport>(name = "jacocoTestCoverageReport") {
-    dependsOn("testDebugUnitTest")
-
-    reports {
-        xml.required.set(true)
-        html.required.set(true)
-    }
-
-    sourceDirectories.setFrom(files("${project.projectDir}/src/main/java", "${project.buildDir}/generated/source/proto/debug/java"))
-
-    val fileFilter =
-        listOf(
-            "**/R.class",
-            "**/R$*.class",
-            "**/BuildConfig.*",
-            "**/Manifest*.*",
-            "**/*Test*.*",
-            "android/**/*.*",
-            "**/*Hilt*",
-            "**/hilt/**",
-        )
-
-    classDirectories.setFrom(
-        fileTree("${project.buildDir}/intermediates/classes/debug/transformDebugClassesWithAsm/dirs/com/amoseui/cameraspecs") {
-            exclude(fileFilter)
-        },
-    )
-
-    executionData.setFrom(
-        fileTree(project.buildDir) {
-            include(
-                "jacoco/testDebugUnitTest.exec",
-            )
-        },
-    )
+tasks.register("jacocoTestCoverageReport") {
+    dependsOn("createDebugUnitTestCoverageReport")
 }

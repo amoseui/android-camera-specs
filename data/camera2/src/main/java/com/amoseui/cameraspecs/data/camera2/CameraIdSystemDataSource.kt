@@ -18,16 +18,18 @@ package com.amoseui.cameraspecs.data.camera2
 
 import android.content.Context
 import android.hardware.Camera
+import android.hardware.camera2.CameraAccessException
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraManager
 import android.hardware.camera2.CameraMetadata
 import android.os.Build
-import androidx.annotation.RequiresApi
 import androidx.datastore.core.DataStore
 import androidx.datastore.dataStore
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
 val Context.cameraDataStore: DataStore<CameraData> by dataStore(
@@ -42,24 +44,46 @@ class CameraIdSystemDataSource @Inject constructor(
         it.camerasList
     }
 
+    suspend fun getCameraDetails(cameraId: String): CameraDetails = withContext(Dispatchers.IO) {
+        val cameraManager = context.getSystemService(Context.CAMERA_SERVICE) as? CameraManager
+            ?: return@withContext CameraDetails()
+        val characteristics = try {
+            // Android 9 exposes physical IDs but can query only standalone cameras.
+            if (Build.VERSION.SDK_INT == Build.VERSION_CODES.P && cameraId !in cameraManager.cameraIdList) {
+                return@withContext CameraDetails()
+            }
+            cameraManager.getCameraCharacteristics(cameraId)
+        } catch (_: CameraAccessException) {
+            null
+        } catch (_: IllegalArgumentException) {
+            null
+        } catch (_: SecurityException) {
+            null
+        }
+        CameraDetails(
+            lensFacing = characteristics?.get(CameraCharacteristics.LENS_FACING),
+            hardwareLevel = characteristics?.get(CameraCharacteristics.INFO_SUPPORTED_HARDWARE_LEVEL),
+        )
+    }
+
     suspend fun refreshCameraIds() {
-        val numberOfCamera = Camera.getNumberOfCameras()
+        val camera1Ids = (0 until Camera.getNumberOfCameras()).mapTo(mutableSetOf()) { it.toString() }
         context.cameraDataStore.updateData {
+            val cameraManager = context.getSystemService(Context.CAMERA_SERVICE) as CameraManager
+            val standaloneIds = cameraManager.cameraIdList.toSet()
             it.toBuilder()
                 .clearCameras()
                 .addAllCameras(
-                    getCameraIds(context).map { camera ->
+                    getCameraIds(cameraManager, standaloneIds).map { (cameraId, type) ->
                         CameraData.Camera.newBuilder()
-                            .setCameraId(camera.first)
-                            .setType(camera.second)
-                            .addAllExtensions(
-                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                                    getSupportedExtensions(camera.first)
-                                } else {
-                                    listOf()
-                                },
-                            )
-                            .setCamera1Legacy(camera.first.toInt() < numberOfCamera)
+                            .setCameraId(cameraId)
+                            .setType(type)
+                            .setCamera1Legacy(cameraId in camera1Ids)
+                            .apply {
+                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && cameraId in standaloneIds) {
+                                    addAllExtensions(cameraManager.getCameraExtensionCharacteristics(cameraId).supportedExtensions)
+                                }
+                            }
                             .build()
                     },
                 )
@@ -67,10 +91,12 @@ class CameraIdSystemDataSource @Inject constructor(
         }
     }
 
-    private fun getCameraIds(context: Context): List<Pair<String, CameraData.Type>> {
+    private fun getCameraIds(
+        cameraManager: CameraManager,
+        standaloneIds: Set<String>,
+    ): List<Pair<String, CameraData.Type>> {
         val list = mutableListOf<Pair<String, CameraData.Type>>()
-        val cameraManager = context.getSystemService(Context.CAMERA_SERVICE) as CameraManager
-        cameraManager.cameraIdList.forEach {
+        standaloneIds.forEach {
             val cameraCharacteristics = cameraManager.getCameraCharacteristics(it)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && cameraCharacteristics.get(CameraCharacteristics.REQUEST_AVAILABLE_CAPABILITIES)
                     ?.contains(CameraMetadata.REQUEST_AVAILABLE_CAPABILITIES_LOGICAL_MULTI_CAMERA) == true
@@ -84,12 +110,5 @@ class CameraIdSystemDataSource @Inject constructor(
             }
         }
         return list
-    }
-
-    @RequiresApi(Build.VERSION_CODES.S)
-    private fun getSupportedExtensions(cameraId: String): List<Int> {
-        val cameraManager = context.getSystemService(Context.CAMERA_SERVICE) as CameraManager
-        val cameraExtensionCharacteristics = cameraManager.getCameraExtensionCharacteristics(cameraId)
-        return cameraExtensionCharacteristics.supportedExtensions
     }
 }

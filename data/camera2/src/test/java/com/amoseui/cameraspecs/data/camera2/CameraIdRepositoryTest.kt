@@ -32,7 +32,6 @@ import dagger.hilt.android.testing.HiltAndroidTest
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Ignore
 import org.junit.Test
@@ -57,8 +56,64 @@ import org.robolectric.shadows.ShadowCameraCharacteristics
 class CameraIdRepositoryTest {
 
     @Test
+    fun getCameraDetailsReadsExactIdAndReturnsEmptyAfterRemoval() = runTest {
+        val context = ApplicationProvider.getApplicationContext<Application>()
+        val cameraManager = context.getSystemService(Context.CAMERA_SERVICE) as CameraManager
+        val repository = CameraIdRepository(CameraIdSystemDataSource(context))
+        val id = "usb/front?port=2#lens%2F1"
+        val characteristics = ShadowCameraCharacteristics.newCameraCharacteristics()
+        val facing = CameraMetadata.LENS_FACING_EXTERNAL
+        val level = CameraMetadata.INFO_SUPPORTED_HARDWARE_LEVEL_FULL
+        shadowOf(characteristics).set(CameraCharacteristics.LENS_FACING, facing)
+        shadowOf(characteristics).set(CameraCharacteristics.INFO_SUPPORTED_HARDWARE_LEVEL, level)
+        shadowOf(cameraManager).addCamera(id, characteristics)
+
+        assertEquals(CameraDetails(lensFacing = facing, hardwareLevel = level), repository.getCameraDetails(id))
+
+        shadowOf(cameraManager).removeCamera(id)
+        assertEquals(CameraDetails(), repository.getCameraDetails(id))
+    }
+
+    @Test
+    fun getCameraDetailsPreservesTheAvailableKey() = runTest {
+        val context = ApplicationProvider.getApplicationContext<Application>()
+        val cameraManager = context.getSystemService(Context.CAMERA_SERVICE) as CameraManager
+        val repository = CameraIdRepository(CameraIdSystemDataSource(context))
+        val facingOnly = ShadowCameraCharacteristics.newCameraCharacteristics()
+        val facing = CameraMetadata.LENS_FACING_FRONT
+        shadowOf(facingOnly).set(CameraCharacteristics.LENS_FACING, facing)
+        shadowOf(cameraManager).addCamera("front", facingOnly)
+        val levelOnly = ShadowCameraCharacteristics.newCameraCharacteristics()
+        val level = CameraMetadata.INFO_SUPPORTED_HARDWARE_LEVEL_LIMITED
+        shadowOf(levelOnly).set(CameraCharacteristics.INFO_SUPPORTED_HARDWARE_LEVEL, level)
+        shadowOf(cameraManager).addCamera("back", levelOnly)
+
+        assertEquals(CameraDetails(lensFacing = facing), repository.getCameraDetails("front"))
+        assertEquals(CameraDetails(hardwareLevel = level), repository.getCameraDetails("back"))
+    }
+
+    @Test
+    @Config(sdk = [Build.VERSION_CODES.O_MR1])
+    fun refreshPreservesCameraIdsAndMatchesOnlyLegacyIndices() = runTest {
+        val context = ApplicationProvider.getApplicationContext<Application>()
+        val cameraManager = context.getSystemService(Context.CAMERA_SERVICE) as CameraManager
+        ShadowCamera.addCameraInfo(0, Camera.CameraInfo())
+        val cameraIds = listOf("0", "usb-front", "00", "1", "-1")
+        for (id in cameraIds) {
+            shadowOf(cameraManager).addCamera(id, ShadowCameraCharacteristics.newCameraCharacteristics())
+        }
+
+        val repository = CameraIdRepository(CameraIdSystemDataSource(context))
+        repository.refreshCameraIds()
+
+        val cameras = repository.cameraIdStream.first()
+        assertEquals(cameraIds.toSet(), cameras.map { it.cameraId }.toSet())
+        assertEquals(listOf("0"), cameras.filter { it.camera1Legacy }.map { it.cameraId })
+    }
+
+    @Test
     @Config(minSdk = Build.VERSION_CODES.S)
-    fun refreshCameraIdsTest_minSdk_S() = runTest {
+    fun refreshQueriesExtensionsOnlyForStandaloneCameraIds() = runTest {
         ShadowCamera.addCameraInfo(0, Camera.CameraInfo())
 
         val cameraCharacteristics = ShadowCameraCharacteristicsExtended.newCameraCharacteristics()
@@ -68,48 +123,32 @@ class CameraIdRepositoryTest {
             intArrayOf(CameraMetadata.REQUEST_AVAILABLE_CAPABILITIES_LOGICAL_MULTI_CAMERA),
         )
 
-        val cameraManager = ApplicationProvider.getApplicationContext<Application>().getSystemService(Context.CAMERA_SERVICE) as CameraManager
+        val context = ApplicationProvider.getApplicationContext<Application>()
+        val cameraManager = context.getSystemService(Context.CAMERA_SERVICE) as CameraManager
         val shadowCameraManager = shadowOf(cameraManager) as ShadowCameraExtensionManager
         shadowCameraManager.addCamera("0", cameraCharacteristics)
-        shadowCameraManager.addCameraExtensionCharacteristics("0", ShadowCameraExtensionCharacteristics.newCameraExtensionCharacteristics())
+        shadowCameraManager.addCamera("2", ShadowCameraCharacteristics.newCameraCharacteristics())
+        for (id in listOf("0", "2")) {
+            shadowCameraManager.addCameraExtensionCharacteristics(id, ShadowCameraExtensionCharacteristics.newCameraExtensionCharacteristics())
+        }
 
-        shadowCameraManager.addCamera("2", cameraCharacteristics)
-        shadowCameraManager.addCameraExtensionCharacteristics("2", ShadowCameraExtensionCharacteristics.newCameraExtensionCharacteristics())
-        shadowCameraManager.addCamera("5", cameraCharacteristics)
-        shadowCameraManager.addCameraExtensionCharacteristics("5", ShadowCameraExtensionCharacteristics.newCameraExtensionCharacteristics())
-        shadowCameraManager.addCamera("6", cameraCharacteristics)
-        shadowCameraManager.addCameraExtensionCharacteristics("6", ShadowCameraExtensionCharacteristics.newCameraExtensionCharacteristics())
-
-        val repository = CameraIdRepository(
-            CameraIdSystemDataSource(
-                ApplicationProvider.getApplicationContext(),
-            ),
-        )
+        val repository = CameraIdRepository(CameraIdSystemDataSource(context))
         repository.refreshCameraIds()
 
-        assertEquals("0", repository.cameraIdStream.first()[0].cameraId)
-        assertEquals(CameraData.Type.TYPE_LOGICAL, repository.cameraIdStream.first()[0].type)
-        assertEquals(CameraExtensionCharacteristics.EXTENSION_AUTOMATIC, repository.cameraIdStream.first()[0].extensionsList[0])
-        assertEquals(CameraExtensionCharacteristics.EXTENSION_HDR, repository.cameraIdStream.first()[0].extensionsList[1])
-        assertTrue(repository.cameraIdStream.first()[0].camera1Legacy)
-
-        assertEquals("2", repository.cameraIdStream.first()[1].cameraId)
-        assertEquals(CameraData.Type.TYPE_PHYSICAL, repository.cameraIdStream.first()[1].type)
-        assertEquals(CameraExtensionCharacteristics.EXTENSION_AUTOMATIC, repository.cameraIdStream.first()[1].extensionsList[0])
-        assertEquals(CameraExtensionCharacteristics.EXTENSION_HDR, repository.cameraIdStream.first()[1].extensionsList[1])
-        assertFalse(repository.cameraIdStream.first()[1].camera1Legacy)
-
-        assertEquals("5", repository.cameraIdStream.first()[2].cameraId)
-        assertEquals(CameraData.Type.TYPE_PHYSICAL, repository.cameraIdStream.first()[2].type)
-        assertEquals(CameraExtensionCharacteristics.EXTENSION_AUTOMATIC, repository.cameraIdStream.first()[2].extensionsList[0])
-        assertEquals(CameraExtensionCharacteristics.EXTENSION_HDR, repository.cameraIdStream.first()[2].extensionsList[1])
-        assertFalse(repository.cameraIdStream.first()[2].camera1Legacy)
-
-        assertEquals("6", repository.cameraIdStream.first()[3].cameraId)
-        assertEquals(CameraData.Type.TYPE_PHYSICAL, repository.cameraIdStream.first()[3].type)
-        assertEquals(CameraExtensionCharacteristics.EXTENSION_AUTOMATIC, repository.cameraIdStream.first()[3].extensionsList[0])
-        assertEquals(CameraExtensionCharacteristics.EXTENSION_HDR, repository.cameraIdStream.first()[3].extensionsList[1])
-        assertFalse(repository.cameraIdStream.first()[3].camera1Legacy)
+        val cameras = repository.cameraIdStream.first()
+        assertEquals(
+            listOf(
+                "0" to CameraData.Type.TYPE_LOGICAL,
+                "2" to CameraData.Type.TYPE_PHYSICAL,
+                "5" to CameraData.Type.TYPE_PHYSICAL,
+                "6" to CameraData.Type.TYPE_PHYSICAL,
+                "2" to CameraData.Type.TYPE_NORMAL,
+            ),
+            cameras.map { it.cameraId to it.type },
+        )
+        val extensions = listOf(CameraExtensionCharacteristics.EXTENSION_AUTOMATIC, CameraExtensionCharacteristics.EXTENSION_HDR)
+        assertEquals(listOf(extensions, extensions, emptyList(), emptyList(), extensions), cameras.map { it.extensionsList })
+        assertEquals(listOf("0"), cameras.filter { it.camera1Legacy }.map { it.cameraId })
     }
 
     @Ignore("java.lang.OutOfMemoryError")
