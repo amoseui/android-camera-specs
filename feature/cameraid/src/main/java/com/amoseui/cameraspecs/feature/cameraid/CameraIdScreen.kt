@@ -47,7 +47,6 @@ fun CameraIdScreen(
     cameraIdViewModel: CameraIdViewModel = hiltViewModel(),
     innerPadding: PaddingValues,
 ) {
-    cameraIdViewModel.getCameraIds()
     val uiState by cameraIdViewModel.uiState.collectAsStateWithLifecycle()
     CameraIdScreen(
         uiState = uiState,
