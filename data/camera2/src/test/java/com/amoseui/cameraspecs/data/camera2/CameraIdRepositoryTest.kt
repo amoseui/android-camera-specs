@@ -57,6 +57,25 @@ import org.robolectric.shadows.ShadowCameraCharacteristics
 class CameraIdRepositoryTest {
 
     @Test
+    @Config(sdk = [Build.VERSION_CODES.O_MR1])
+    fun refreshPreservesCameraIdsAndMatchesOnlyLegacyIndices() = runTest {
+        val context = ApplicationProvider.getApplicationContext<Application>()
+        val cameraManager = context.getSystemService(Context.CAMERA_SERVICE) as CameraManager
+        ShadowCamera.addCameraInfo(0, Camera.CameraInfo())
+        val cameraIds = listOf("0", "usb-front", "00", "1", "-1")
+        for (id in cameraIds) {
+            shadowOf(cameraManager).addCamera(id, ShadowCameraCharacteristics.newCameraCharacteristics())
+        }
+
+        val repository = CameraIdRepository(CameraIdSystemDataSource(context))
+        repository.refreshCameraIds()
+
+        val cameras = repository.cameraIdStream.first()
+        assertEquals(cameraIds.toSet(), cameras.map { it.cameraId }.toSet())
+        assertEquals(listOf("0"), cameras.filter { it.camera1Legacy }.map { it.cameraId })
+    }
+
+    @Test
     @Config(minSdk = Build.VERSION_CODES.S)
     fun refreshCameraIdsTest_minSdk_S() = runTest {
         ShadowCamera.addCameraInfo(0, Camera.CameraInfo())
