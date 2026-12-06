@@ -18,6 +18,7 @@ package com.amoseui.cameraspecs.data.camera2
 
 import android.content.Context
 import android.hardware.Camera
+import android.hardware.camera2.CameraAccessException
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraManager
 import android.hardware.camera2.CameraMetadata
@@ -25,8 +26,10 @@ import android.os.Build
 import androidx.datastore.core.DataStore
 import androidx.datastore.dataStore
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
 val Context.cameraDataStore: DataStore<CameraData> by dataStore(
@@ -39,6 +42,28 @@ class CameraIdSystemDataSource @Inject constructor(
 ) {
     val cameraIdStream: Flow<List<CameraData.Camera>> = context.cameraDataStore.data.map {
         it.camerasList
+    }
+
+    suspend fun getCameraDetails(cameraId: String): CameraDetails = withContext(Dispatchers.IO) {
+        val cameraManager = context.getSystemService(Context.CAMERA_SERVICE) as? CameraManager
+            ?: return@withContext CameraDetails()
+        val characteristics = try {
+            // Android 9 exposes physical IDs but can query only standalone cameras.
+            if (Build.VERSION.SDK_INT == Build.VERSION_CODES.P && cameraId !in cameraManager.cameraIdList) {
+                return@withContext CameraDetails()
+            }
+            cameraManager.getCameraCharacteristics(cameraId)
+        } catch (_: CameraAccessException) {
+            null
+        } catch (_: IllegalArgumentException) {
+            null
+        } catch (_: SecurityException) {
+            null
+        }
+        CameraDetails(
+            lensFacing = characteristics?.get(CameraCharacteristics.LENS_FACING),
+            hardwareLevel = characteristics?.get(CameraCharacteristics.INFO_SUPPORTED_HARDWARE_LEVEL),
+        )
     }
 
     suspend fun refreshCameraIds() {

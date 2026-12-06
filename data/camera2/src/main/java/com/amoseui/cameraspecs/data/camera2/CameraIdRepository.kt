@@ -19,9 +19,16 @@ package com.amoseui.cameraspecs.data.camera2
 import kotlinx.coroutines.flow.Flow
 import javax.inject.Inject
 
+data class CameraDetails(
+    val lensFacing: Int? = null,
+    val hardwareLevel: Int? = null,
+)
+
 class CameraIdRepository @Inject constructor(private val dataSource: CameraIdSystemDataSource) {
 
     val cameraIdStream: Flow<List<CameraData.Camera>> = dataSource.cameraIdStream
 
     suspend fun refreshCameraIds() = dataSource.refreshCameraIds()
+
+    suspend fun getCameraDetails(cameraId: String): CameraDetails = dataSource.getCameraDetails(cameraId)
 }

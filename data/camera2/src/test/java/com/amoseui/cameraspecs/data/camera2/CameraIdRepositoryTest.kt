@@ -56,6 +56,43 @@ import org.robolectric.shadows.ShadowCameraCharacteristics
 class CameraIdRepositoryTest {
 
     @Test
+    fun getCameraDetailsReadsExactIdAndReturnsEmptyAfterRemoval() = runTest {
+        val context = ApplicationProvider.getApplicationContext<Application>()
+        val cameraManager = context.getSystemService(Context.CAMERA_SERVICE) as CameraManager
+        val repository = CameraIdRepository(CameraIdSystemDataSource(context))
+        val id = "usb/front?port=2#lens%2F1"
+        val characteristics = ShadowCameraCharacteristics.newCameraCharacteristics()
+        val facing = CameraMetadata.LENS_FACING_EXTERNAL
+        val level = CameraMetadata.INFO_SUPPORTED_HARDWARE_LEVEL_FULL
+        shadowOf(characteristics).set(CameraCharacteristics.LENS_FACING, facing)
+        shadowOf(characteristics).set(CameraCharacteristics.INFO_SUPPORTED_HARDWARE_LEVEL, level)
+        shadowOf(cameraManager).addCamera(id, characteristics)
+
+        assertEquals(CameraDetails(lensFacing = facing, hardwareLevel = level), repository.getCameraDetails(id))
+
+        shadowOf(cameraManager).removeCamera(id)
+        assertEquals(CameraDetails(), repository.getCameraDetails(id))
+    }
+
+    @Test
+    fun getCameraDetailsPreservesTheAvailableKey() = runTest {
+        val context = ApplicationProvider.getApplicationContext<Application>()
+        val cameraManager = context.getSystemService(Context.CAMERA_SERVICE) as CameraManager
+        val repository = CameraIdRepository(CameraIdSystemDataSource(context))
+        val facingOnly = ShadowCameraCharacteristics.newCameraCharacteristics()
+        val facing = CameraMetadata.LENS_FACING_FRONT
+        shadowOf(facingOnly).set(CameraCharacteristics.LENS_FACING, facing)
+        shadowOf(cameraManager).addCamera("front", facingOnly)
+        val levelOnly = ShadowCameraCharacteristics.newCameraCharacteristics()
+        val level = CameraMetadata.INFO_SUPPORTED_HARDWARE_LEVEL_LIMITED
+        shadowOf(levelOnly).set(CameraCharacteristics.INFO_SUPPORTED_HARDWARE_LEVEL, level)
+        shadowOf(cameraManager).addCamera("back", levelOnly)
+
+        assertEquals(CameraDetails(lensFacing = facing), repository.getCameraDetails("front"))
+        assertEquals(CameraDetails(hardwareLevel = level), repository.getCameraDetails("back"))
+    }
+
+    @Test
     @Config(sdk = [Build.VERSION_CODES.O_MR1])
     fun refreshPreservesCameraIdsAndMatchesOnlyLegacyIndices() = runTest {
         val context = ApplicationProvider.getApplicationContext<Application>()
