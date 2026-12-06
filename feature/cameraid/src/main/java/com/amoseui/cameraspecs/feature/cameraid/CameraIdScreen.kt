@@ -20,21 +20,18 @@ import android.os.Build
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
@@ -45,37 +42,28 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 @Composable
 fun CameraIdScreen(
     cameraIdViewModel: CameraIdViewModel = hiltViewModel(),
-    innerPadding: PaddingValues,
+    onCameraClick: (String) -> Unit,
 ) {
-    val uiState by cameraIdViewModel.uiState.collectAsStateWithLifecycle()
-    CameraIdScreen(
-        uiState = uiState,
-        innerPadding = innerPadding,
-    )
+    when (val state = cameraIdViewModel.uiState.collectAsStateWithLifecycle().value) {
+        CameraIdUiState.Loading -> Column {
+            DeviceInfo()
+            Text(stringResource(R.string.loading))
+        }
+        is CameraIdUiState.Success -> LazyVerticalGrid(columns = GridCells.Fixed(1)) {
+            item { DeviceInfo() }
+            items(state.cameraIdResources) { camera ->
+                CameraIdCard(cameraIdResource = camera, onClick = { onCameraClick(camera.id) })
+            }
+        }
+    }
 }
 
 @Composable
-private fun CameraIdScreen(
-    uiState: CameraIdUiState,
-    innerPadding: PaddingValues,
-) {
-    LazyVerticalGrid(
-        columns = GridCells.Fixed(1),
-        modifier = Modifier.padding(innerPadding),
-    ) {
-        item {
-            Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) {
-                Text(stringResource(R.string.device_model, Build.MODEL))
-                Text(stringResource(R.string.device_os, Build.VERSION.RELEASE, Build.VERSION.SDK_INT))
-                Text(stringResource(R.string.device_build_id, Build.ID))
-            }
-        }
-        when (uiState) {
-            CameraIdUiState.Loading -> item { Text(text = "Loading...") }
-            is CameraIdUiState.Success -> items(uiState.cameraIdResources) { cameraResource ->
-                CameraIdCard(cameraIdResource = cameraResource)
-            }
-        }
+private fun DeviceInfo() {
+    Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) {
+        Text(stringResource(R.string.device_model, Build.MODEL))
+        Text(stringResource(R.string.device_os, Build.VERSION.RELEASE, Build.VERSION.SDK_INT))
+        Text(stringResource(R.string.device_build_id, Build.ID))
     }
 }
 
@@ -83,8 +71,10 @@ private fun CameraIdScreen(
 @Composable
 private fun CameraIdCard(
     cameraIdResource: CameraIdResource,
+    onClick: () -> Unit,
 ) {
     Card(
+        onClick = onClick,
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceVariant,
         ),
@@ -94,7 +84,7 @@ private fun CameraIdCard(
         LazyRow {
             item {
                 Text(
-                    text = "Camera ID ${cameraIdResource.id}",
+                    text = stringResource(R.string.camera_id, cameraIdResource.id),
                     modifier = Modifier
                         .padding(horizontal = 10.dp),
                     textAlign = TextAlign.Center,
@@ -122,7 +112,7 @@ private fun CameraIdCard(
                     modifier = Modifier
                         .padding(horizontal = 4.dp, vertical = 0.dp),
                     label = { Text(extension.name) },
-                    onClick = { },
+                    onClick = onClick,
                 )
             }
         }
