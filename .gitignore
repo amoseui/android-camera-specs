@@ -2,6 +2,7 @@
 .gradle
 .kotlin
 /local.properties
+/app/google-services.json
 /.idea/caches
 /.idea/libraries
 /.idea/modules.xml

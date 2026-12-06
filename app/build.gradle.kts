@@ -21,6 +21,21 @@ plugins {
     alias(libs.plugins.hilt)
 }
 
+if (file("google-services.json").isFile) {
+    pluginManager.apply(libs.plugins.googleServices.get().pluginId)
+    pluginManager.apply(libs.plugins.firebaseCrashlytics.get().pluginId)
+
+    dependencies {
+        releaseImplementation(platform(libs.firebase.bom))
+        releaseImplementation(libs.firebase.crashlytics)
+    }
+
+    // Release unit tests inherit the app's runtime dependencies.
+    configurations.matching { it.name == "releaseUnitTestRuntimeClasspath" }.configureEach {
+        exclude(group = "com.google.firebase", module = "firebase-crashlytics")
+    }
+}
+
 android {
     namespace = "com.amoseui.cameraspecs"
     compileSdk {
