@@ -35,7 +35,7 @@ sealed interface CameraIdUiState {
 
 @HiltViewModel
 class CameraIdViewModel @Inject constructor(
-    private val cameraIdRepository: CameraIdRepository,
+    cameraIdRepository: CameraIdRepository,
 ) : ViewModel() {
     private val data: Flow<List<CameraIdResource>> = cameraIdRepository.cameraIdStream.map {
         it.map { camera ->
@@ -58,7 +58,7 @@ class CameraIdViewModel @Inject constructor(
         started = SharingStarted.WhileSubscribed(stopTimeoutMillis = 5_000),
     )
 
-    fun getCameraIds() {
+    init {
         viewModelScope.launch {
             cameraIdRepository.refreshCameraIds()
         }
