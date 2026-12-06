@@ -33,7 +33,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
-import org.junit.Ignore
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -114,7 +113,6 @@ class CameraIdRepositoryTest {
         assertEquals(listOf("0"), cameras.filter { it.camera1Legacy }.map { it.cameraId })
     }
 
-    @Ignore("java.lang.OutOfMemoryError")
     @Test
     @Config(minSdk = Build.VERSION_CODES.P, maxSdk = Build.VERSION_CODES.R)
     fun refreshCameraIdsTest_minSdk_P_maxSdk_R() = runTest {
@@ -125,19 +123,17 @@ class CameraIdRepositoryTest {
             intArrayOf(),
         )
 
-        val cameraManager = ApplicationProvider.getApplicationContext<Application>().getSystemService(Context.CAMERA_SERVICE) as CameraManager
+        val context = ApplicationProvider.getApplicationContext<Application>()
+        val cameraManager = context.getSystemService(Context.CAMERA_SERVICE) as CameraManager
         shadowOf(cameraManager).addCamera("0", cameraCharacteristics)
 
-        val repository = CameraIdRepository(
-            CameraIdSystemDataSource(
-                ApplicationProvider.getApplicationContext(),
-            ),
-        )
+        val repository = CameraIdRepository(CameraIdSystemDataSource(context))
         repository.refreshCameraIds()
 
-        assertEquals("0", repository.cameraIdStream.first()[0].cameraId)
-        assertEquals(CameraData.Type.TYPE_NORMAL, repository.cameraIdStream.first()[0].type)
-        assertTrue(repository.cameraIdStream.first()[0].extensionsList.isEmpty())
+        val camera = repository.cameraIdStream.first().single()
+        assertEquals("0", camera.cameraId)
+        assertEquals(CameraData.Type.TYPE_NORMAL, camera.type)
+        assertTrue(camera.extensionsList.isEmpty())
     }
 
     @Test

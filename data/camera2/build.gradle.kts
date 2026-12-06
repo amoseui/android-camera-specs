@@ -91,6 +91,11 @@ protobuf {
     }
 }
 
+tasks.withType<Test>().configureEach {
+    // Robolectric loads resources for multiple Android SDKs in the same test JVM.
+    maxHeapSize = "768m"
+}
+
 tasks.register("jacocoTestCoverageReport") {
     dependsOn("createDebugUnitTestCoverageReport")
 }
