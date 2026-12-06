@@ -10,3 +10,8 @@ Use JDK 25, Android SDK Platform 37.2, and Build Tools 37.0.0. Set
 ```sh
 ./gradlew build jacocoTestCoverageReport detekt
 ```
+
+## Development
+
+See the [development plan](docs/development-plan.md) for the issue and branch
+inventory, the first milestone, and the proposed order of work.
