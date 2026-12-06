@@ -16,6 +16,8 @@
 
 package com.amoseui.cameraspecs.feature.cameraid
 
+import android.os.Build
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
@@ -34,6 +36,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -57,20 +60,21 @@ private fun CameraIdScreen(
     uiState: CameraIdUiState,
     innerPadding: PaddingValues,
 ) {
-    when (uiState) {
-        is CameraIdUiState.Loading -> {
-            Text(text = "Loading...")
+    LazyVerticalGrid(
+        columns = GridCells.Fixed(1),
+        modifier = Modifier.padding(innerPadding),
+    ) {
+        item {
+            Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) {
+                Text(stringResource(R.string.device_model, Build.MODEL))
+                Text(stringResource(R.string.device_os, Build.VERSION.RELEASE, Build.VERSION.SDK_INT))
+                Text(stringResource(R.string.device_build_id, Build.ID))
+            }
         }
-        is CameraIdUiState.Success -> {
-            LazyVerticalGrid(
-                columns = GridCells.Fixed(1),
-                modifier = Modifier.padding(innerPadding),
-            ) {
-                items(uiState.cameraIdResources) { cameraResource ->
-                    CameraIdCard(
-                        cameraIdResource = cameraResource,
-                    )
-                }
+        when (uiState) {
+            CameraIdUiState.Loading -> item { Text(text = "Loading...") }
+            is CameraIdUiState.Success -> items(uiState.cameraIdResources) { cameraResource ->
+                CameraIdCard(cameraIdResource = cameraResource)
             }
         }
     }
