@@ -35,6 +35,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 @Composable
 fun CameraDetailsScreen(viewModel: CameraDetailsViewModel = hiltViewModel()) {
     val details = viewModel.details.collectAsStateWithLifecycle().value
+    val extensions = viewModel.cameraXExtensions.collectAsStateWithLifecycle().value
     Column(
         modifier = Modifier.verticalScroll(rememberScrollState()).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -46,6 +47,16 @@ fun CameraDetailsScreen(viewModel: CameraDetailsViewModel = hiltViewModel()) {
             Text(stringResource(R.string.lens_facing, stringResource(lensFacingLabel(details.lensFacing))))
             Text(stringResource(R.string.hardware_level, stringResource(hardwareLevelLabel(details.hardwareLevel))))
         }
+        val modes = when (extensions) {
+            CameraXExtensions.Loading -> stringResource(R.string.loading)
+            CameraXExtensions.Unavailable -> stringResource(R.string.unavailable)
+            is CameraXExtensions.Available -> if (extensions.modeLabels.isEmpty()) {
+                stringResource(R.string.no_modes_supported)
+            } else {
+                extensions.modeLabels.map { stringResource(it) }.joinToString()
+            }
+        }
+        Text(stringResource(R.string.camerax_extensions, modes))
     }
 }
 

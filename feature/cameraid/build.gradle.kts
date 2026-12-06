@@ -69,6 +69,9 @@ dependencies {
     api(projects.data.camera2)
 
     implementation(libs.activity.compose)
+    implementation(libs.camerax.camera2)
+    implementation(libs.camerax.extensions)
+    implementation(libs.camerax.lifecycle)
     implementation(libs.compose.material3)
     implementation(libs.compose.ui.tooling.preview)
     implementation(libs.hilt.navigation.compose)
