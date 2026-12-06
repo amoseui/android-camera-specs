@@ -22,6 +22,13 @@
     <string name="camera_id">Camera ID %1$s</string>
     <string name="lens_facing">Lens facing: %1$s</string>
     <string name="hardware_level">Hardware level: %1$s</string>
+    <string name="camerax_extensions">CameraX Extensions: %1$s</string>
+    <string name="no_modes_supported">None supported</string>
+    <string name="extension_auto">Auto</string>
+    <string name="extension_face_retouch">Face retouch</string>
+    <string name="extension_bokeh">Bokeh</string>
+    <string name="extension_hdr">HDR</string>
+    <string name="extension_night">Night</string>
     <string name="front">Front</string>
     <string name="back">Back</string>
     <string name="external">External</string>

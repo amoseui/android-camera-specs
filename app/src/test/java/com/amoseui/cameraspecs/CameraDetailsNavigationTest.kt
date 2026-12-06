@@ -16,6 +16,7 @@
 
 package com.amoseui.cameraspecs
 
+import android.content.ComponentName
 import android.content.Context
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraManager
@@ -54,6 +55,10 @@ class CameraDetailsNavigationTest {
     @Test
     fun restoresRawIdAndListPositionAndShowsDetailsForTheNextSelection() {
         val context = ApplicationProvider.getApplicationContext<Context>()
+        // Exercise the missing CameraX backend without starting its hardware initialization in Robolectric.
+        shadowOf(context.packageManager).removeService(
+            ComponentName(context, "androidx.camera.core.impl.MetadataHolderService"),
+        )
         val manager = shadowOf(context.getSystemService(Context.CAMERA_SERVICE) as CameraManager)
         repeat(10) { manager.addCamera(it.toString(), ShadowCameraCharacteristics.newCameraCharacteristics()) }
         val rawId = "usb/front ?#%2F&+背"
@@ -76,6 +81,7 @@ class CameraDetailsNavigationTest {
             val top = camera.getUnclippedBoundsInRoot().top
             camera.performTouchInput { click() }
             waitForText("Lens facing: Front")
+            waitForText("CameraX Extensions: Unavailable")
             compose.onNodeWithText("Hardware level: Full").assertIsDisplayed()
 
             manager.removeCamera(rawId)

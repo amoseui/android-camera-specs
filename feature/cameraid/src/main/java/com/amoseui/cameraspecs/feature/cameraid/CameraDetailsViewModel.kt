@@ -16,12 +16,14 @@
 
 package com.amoseui.cameraspecs.feature.cameraid
 
+import android.content.Context
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.amoseui.cameraspecs.data.camera2.CameraDetails
 import com.amoseui.cameraspecs.data.camera2.CameraIdRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.flow
@@ -34,10 +36,14 @@ const val CAMERA_ID_ARGUMENT = "cameraId"
 class CameraDetailsViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     repository: CameraIdRepository,
+    @ApplicationContext context: Context,
 ) : ViewModel() {
     val cameraId: String = checkNotNull(savedStateHandle[CAMERA_ID_ARGUMENT])
 
     val details: StateFlow<CameraDetails?> = flow {
         emit(repository.getCameraDetails(cameraId))
     }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    internal val cameraXExtensions = loadCameraXExtensions(context, cameraId)
+        .stateIn(viewModelScope, SharingStarted.Eagerly, CameraXExtensions.Loading)
 }
