@@ -37,17 +37,8 @@ sealed interface CameraIdUiState {
 class CameraIdViewModel @Inject constructor(
     private val cameraIdRepository: CameraIdRepository,
 ) : ViewModel() {
-    private val data: Flow<List<CameraIdResource>> = cameraIdRepository.cameraIdStream.map {
-        it.map { camera ->
-            CameraIdResource(
-                id = camera.cameraId,
-                type = CameraType.from(camera.type.ordinal)!!,
-                extensions = camera.extensionsList.map { extension ->
-                    ExtensionType.from(extension)!!
-                },
-                camera1Legacy = camera.camera1Legacy,
-            )
-        }
+    private val data: Flow<List<CameraIdResource>> = cameraIdRepository.cameraIdStream.map { cameras ->
+        cameras.map { it.toCameraIdResource() }
     }
 
     val uiState: StateFlow<CameraIdUiState> = data.map {
