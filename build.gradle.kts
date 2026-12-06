@@ -21,6 +21,8 @@ plugins {
     alias(libs.plugins.kotlinCompose) apply false
     alias(libs.plugins.ksp) apply false
     alias(libs.plugins.hilt) apply false
+    alias(libs.plugins.googleServices) apply false
+    alias(libs.plugins.firebaseCrashlytics) apply false
     alias(libs.plugins.spotless)
     alias(libs.plugins.qodana)
     alias(libs.plugins.io.gitlab.arturbosch.detekt)
