@@ -17,4 +17,6 @@
 
 <resources>
     <string name="app_name">Camera Specs</string>
+    <string name="camera_details">Camera details</string>
+    <string name="navigate_up">Navigate up</string>
 </resources>
