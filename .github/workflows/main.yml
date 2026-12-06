@@ -11,24 +11,22 @@ jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    permissions:
+      contents: read
+      id-token: write
     steps:
-    - uses: actions/checkout@v4
+    - uses: actions/checkout@v7
 
-    - name: Cache gradle packages
-      uses: actions/cache@v4
+    - uses: actions/setup-java@v6
       with:
-        path: |
-          ~/.gradle/caches
-          ~/.gradle/wrapper
-        key: ${{ runner.os }}-gradle-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties') }}
-        restore-keys: |
-          ${{ runner.os }}-gradle-
+        distribution: temurin
+        java-version: '25'
+        cache: gradle
 
-    - name: Build with gradle
-      run: |
-        JAVA_HOME=$JAVA_HOME_17_X64
-        ./gradlew build jacocoTestCoverageReport detekt
+    - name: Build with Gradle
+      run: ./gradlew build jacocoTestCoverageReport detekt
 
     - name: Upload coverage to Codecov
-      uses: codecov/codecov-action@v3
-
+      uses: codecov/codecov-action@v7
+      with:
+        use_oidc: true
