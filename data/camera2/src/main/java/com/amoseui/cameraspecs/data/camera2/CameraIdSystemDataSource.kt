@@ -43,7 +43,7 @@ class CameraIdSystemDataSource @Inject constructor(
     }
 
     suspend fun refreshCameraIds() {
-        val numberOfCamera = Camera.getNumberOfCameras()
+        val camera1Ids = (0 until Camera.getNumberOfCameras()).mapTo(mutableSetOf()) { it.toString() }
         context.cameraDataStore.updateData {
             it.toBuilder()
                 .clearCameras()
@@ -59,7 +59,7 @@ class CameraIdSystemDataSource @Inject constructor(
                                     listOf()
                                 },
                             )
-                            .setCamera1Legacy(camera.first.toInt() < numberOfCamera)
+                            .setCamera1Legacy(camera.first in camera1Ids)
                             .build()
                     },
                 )
